@@ -1,49 +1,74 @@
 <!DOCTYPE html>
-<html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="manifest" href="manifest.json"><link rel="icon" href="icon.svg"><meta name="theme-color" content="#26a17b"><title>USDT 每日美金计算器</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="manifest" href="manifest.json"><link rel="icon" href="icon.svg"><meta name="theme-color" content="#0b0b0b"><title>USDT Daily Calculator</title>
 <style>
-:root{color-scheme:light dark}
-body{font-family:system-ui,sans-serif;max-width:420px;margin:0 auto;padding:20px}
+:root{color-scheme:dark}
+body{font-family:system-ui,sans-serif;max-width:420px;margin:0 auto;padding:20px;background:#0b0b0b;color:#f3ead2}
+h1,h2{color:#d4af37}
 h1{font-size:1.4rem}
-label{display:block;margin:14px 0 4px}
-input{width:100%;box-sizing:border-box;font-size:1.2rem;padding:10px}
+h2{font-size:1.1rem;margin-top:28px}
+label{display:block;margin:14px 0 4px;color:#d4af37}
+input{width:100%;box-sizing:border-box;font-size:1.2rem;padding:10px;background:#161616;color:#f3ead2;border:1px solid #8a7228;border-radius:8px}
 output{display:block;margin-top:20px}
-.row{display:flex;justify-content:space-between;gap:8px;padding:12px 0;border-bottom:1px solid #8885}
-b{text-align:right}
+.row{display:flex;justify-content:space-between;gap:8px;padding:12px 0;border-bottom:1px solid #d4af3755}
+b{text-align:right;color:#f0cf6a}
+table{width:100%;border-collapse:collapse}
+th,td{padding:8px 0;border-bottom:1px solid #d4af3755;text-align:right}
+th{color:#d4af37}
+th:first-child,td:first-child{text-align:left}
 small{display:block;margin-top:16px;opacity:.7}
 </style></head><body>
-<h1>USDT 每日美金计算器</h1>
+<h1>USDT Daily Calculator</h1>
 <form id="f">
-<label for="p">本金 (USDT)</label><input id="p" type="number" min="0" step="any" inputmode="decimal" placeholder="例如 1000">
-<label for="r">每日收益率 (%)</label><input id="r" type="number" min="0" step="any" inputmode="decimal" placeholder="例如 0.5">
-<label for="m">汇率：1 USDT = ? 马币</label><input id="m" type="number" min="0" step="any" inputmode="decimal">
-<p id="s" role="status">正在更新汇率…</p>
+<label for="p">Amount (USDT)</label><input id="p" type="number" min="0" step="any" inputmode="decimal" placeholder="e.g. 1000">
+<label for="r">Daily return (%)</label><input id="r" type="number" min="0" step="any" inputmode="decimal" placeholder="e.g. 0.5">
+<label for="m">1 USDT = ? MYR (Ringgit)</label><input id="m" type="number" min="0" step="any" inputmode="decimal">
+<label for="c">1 USDT = ? CNY (Renminbi)</label><input id="c" type="number" min="0" step="any" inputmode="decimal">
+<p id="s" role="status">Updating rates…</p>
 </form>
-<output id="o" for="p r m" aria-live="polite"></output>
-<small>按 1 USDT ≈ 1 美金、单利（不复利）计算。结果只是算术，不代表任何平台真的会付这个收益。</small>
+<output id="o" for="p r m c" aria-live="polite"></output>
+<h2>Last 7 days (1 USDT)</h2>
+<table><thead><tr><th scope="col">Date</th><th scope="col">MYR</th><th scope="col">CNY</th></tr></thead><tbody id="h"><tr><td colspan="3">Loading…</td></tr></tbody></table>
+<small>Assumes 1 USDT ≈ 1 USD, simple interest (no compounding). Rates: CoinGecko reference prices; exchange buy/sell prices and fees differ. This is arithmetic only, not a promise that any platform will pay this return.</small>
 <script>
-const calc=(p,r)=>{const d=p*r/100;return[d,d*30,d*365]};
-console.assert(calc(1000,0.5)[0]===5&&calc(1000,0.5)[1]===150,'calc');
+const calc=(p,r)=>{const d=p*r/100;return[d,d*7,d*30,d*365]};
+console.assert(calc(1000,0.5)[1]===35,'calc');
 const fmt=n=>n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
-const ids=['p','r','m'],el=id=>document.getElementById(id);
+const ids=['p','r','m','c'],el=id=>document.getElementById(id);
 function show(){
-  const [p,r,m]=ids.map(i=>Math.max(0,+el(i).value||0));
-  el('o').innerHTML=calc(p,r).map((v,i)=>`<div class="row"><span>${['每天','30 天','365 天'][i]}</span><b>US$ ${fmt(v)}${m?`<br>RM ${fmt(v*m)}`:''}</b></div>`).join('');
+  const [p,r,m,c]=ids.map(i=>Math.max(0,+el(i).value||0));
+  el('o').innerHTML=calc(p,r).map((v,i)=>`<div class="row"><span>${['Daily','7 days','30 days','365 days'][i]}</span><b>US$ ${fmt(v)}${m?`<br>RM ${fmt(v*m)}`:''}${c?`<br>CN¥ ${fmt(v*c)}`:''}</b></div>`).join('');
   try{localStorage.setItem('usdt',JSON.stringify(ids.map(i=>el(i).value)))}catch{}
 }
 try{JSON.parse(localStorage.getItem('usdt')||'[]').forEach((v,i)=>el(ids[i]).value=v)}catch{}
 el('f').addEventListener('input',show);
 el('f').addEventListener('submit',e=>e.preventDefault());
 show();
+const api='https://api.coingecko.com/api/v3/';
+async function get(path){
+  const res=await fetch(api+path,{cache:'no-store'});
+  if(!res.ok)throw new Error(res.status);
+  return res.json();
+}
 async function rate(){
   try{
-    const res=await fetch('https://api.coingecko.com/api/v3/simple/price?ids=tether&vs_currencies=myr&include_last_updated_at=true',{cache:'no-store'});
-    const {tether:t}=await res.json();
-    if(!(t.myr>0))throw 0;
-    el('m').value=t.myr;show();
-    el('s').textContent='CoinGecko 参考价，更新于 '+new Date(t.last_updated_at*1000).toLocaleString('zh-MY');
-  }catch{el('s').textContent='汇率更新失败，现在显示的是上次的数字（也可以自己填）'}
+    const {tether:t}=await get('simple/price?ids=tether&vs_currencies=myr,cny&include_last_updated_at=true');
+    if(!(t.myr>0&&t.cny>0))throw 0;
+    el('m').value=t.myr;el('c').value=t.cny;show();
+    el('s').textContent='Rates updated '+new Date(t.last_updated_at*1000).toLocaleString('en-MY');
+  }catch{el('s').textContent='Rate update failed. Showing your last values (you can type them in).'}
 }
-rate();
-document.addEventListener('visibilitychange',()=>document.hidden||rate());
+async function history(){
+  try{
+    const [my,cn]=await Promise.all(['myr','cny'].map(async v=>{
+      const {prices}=await get(`coins/tether/market_chart?vs_currency=${v}&days=7&interval=daily`);
+      // one entry per local date; the latest price of a date wins
+      return new Map(prices.map(([t,x])=>[new Date(t).toLocaleDateString('en-CA'),+x]));
+    }));
+    el('h').innerHTML=[...my.keys()].slice(-7).reverse().map(d=>`<tr><td>${d}</td><td>${my.get(d).toFixed(4)}</td><td>${cn.has(d)?cn.get(d).toFixed(4):'-'}</td></tr>`).join('');
+  }catch{el('h').innerHTML='<tr><td colspan="3">7-day data unavailable. Try again later.</td></tr>'}
+}
+function refresh(){rate();history()}
+refresh();
+document.addEventListener('visibilitychange',()=>document.hidden||refresh());
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 </script></body></html>
